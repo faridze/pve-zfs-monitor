@@ -72,6 +72,11 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
         run: ./release/signing/check-lab-version-not-published.sh "$RELEASE_BASE" "$VERSION"
+      - name: Reject duplicate GitHub Release tag
+        env:
+          VERSION: ${{ inputs.version }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./release/signing/check-github-release-not-published.sh "$VERSION"
 
   build:
     name: Build unsigned lab bundle
@@ -89,6 +94,11 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      - name: Test and vet pinned source
+        run: |
+          set -euo pipefail
+          go test -count=1 ./...
+          go vet ./...
       - name: Build lab artifacts
         env:
           OUT_DIR: ${{ runner.temp }}/lab-build
@@ -96,6 +106,13 @@ jobs:
           set -euo pipefail
           ./release/signing/ci-lab-release-build.sh "${{ inputs.git_sha }}" "${{ inputs.version }}"
           echo "bundle_dir=${OUT_DIR}/${{ inputs.version }}" >> "$GITHUB_ENV"
+      - name: Unsigned bundle smoke test
+        run: |
+          set -euo pipefail
+          ./release/signing/smoke-test-bundle.sh \
+            "${{ runner.temp }}/lab-build/${{ inputs.version }}" \
+            "${{ inputs.git_sha }}" \
+            "${{ inputs.version }}"
       - name: Upload unsigned bundle
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -104,11 +121,15 @@ jobs:
           if-no-files-found: error
 
   publish:
-    name: Sign, verify, and deploy Pages
+    name: Sign, verify, deploy Pages, and publish GitHub Release
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: lab-release-signing
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
     steps:
       - name: Checkout source at pinned SHA
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -155,6 +176,15 @@ jobs:
           pub="${RUNNER_TEMP}/pages-work/scripts/trusted-signing-key.pub.b64"
           test -f "$pub"
           ./release/signing/verify-bundle-offline.sh "$bundle" "$pub"
+      - name: Write SHA256 checksums
+        run: ./release/signing/write-sha256sums.sh "${RUNNER_TEMP}/unsigned"
+      - name: Signed bundle smoke test
+        run: |
+          set -euo pipefail
+          ./release/signing/smoke-test-bundle.sh \
+            "${RUNNER_TEMP}/unsigned" \
+            "${{ inputs.git_sha }}" \
+            "${{ inputs.version }}"
       - name: Merge new version into Pages tree
         env:
           EXPECTED_LAB_VERSION: ${{ inputs.version }}
@@ -179,3 +209,25 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
+      - name: Publish experimental GitHub Release assets
+        uses: softprops/action-gh-release@de2c0eb89ae2a093436408672bd6bef8f90dbfe3 # v2.0.10
+        with:
+          tag_name: v${{ inputs.version }}
+          name: Experimental lab ${{ inputs.version }} (not production-ready)
+          prerelease: true
+          fail_on_unmatched_files: true
+          target_commitish: ${{ inputs.git_sha }}
+          body: |
+            **Experimental / pre-release** lab channel build for hardware validation only.
+            **Commit:** `${{ inputs.git_sha }}`
+            **Channel:** lab (signed manifest; `trusted_release: false` in binary metadata)
+
+            Primary install/update URLs remain on GitHub Pages (`RELEASE_BASE`). This release mirrors the same signed artifacts, `manifest.json`, `manifest.json.sig.json`, and `SHA256SUMS`.
+
+            See [README installation](https://github.com/${{ github.repository }}/blob/main/README.md#experimental-binary-install-proxmox-ve-8x--9x) and `docs/install.md`.
+          files: |
+            ${{ runner.temp }}/unsigned/pve-zfs-monitor-linux-amd64
+            ${{ runner.temp }}/unsigned/pve-zfs-monitor-linux-arm64
+            ${{ runner.temp }}/unsigned/manifest.json
+            ${{ runner.temp }}/unsigned/manifest.json.sig.json
+            ${{ runner.temp }}/unsigned/SHA256SUMS

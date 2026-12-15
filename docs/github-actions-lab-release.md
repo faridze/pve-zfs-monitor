@@ -64,6 +64,7 @@ Ensure `main` matches your review policy (required reviews, no force-push). The 
 7. Confirm deployment in the workflow summary and verify:
    - `https://faridze.github.io/pve-zfs-monitor/lab/{version}/manifest.json`
    - `https://faridze.github.io/pve-zfs-monitor/lab/latest/manifest.json`
+   - GitHub **Releases** pre-release `v{version}` with `manifest.json`, `manifest.json.sig.json`, `SHA256SUMS`, and both `linux/*` binaries.
 
 The **`stable`** channel is not modified by this workflow.
 

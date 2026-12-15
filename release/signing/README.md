@@ -28,7 +28,9 @@ P1D implements verification hooks and **maintainer runbooks** only. Publishing t
 | `verify-pages-inventory-urls-fetchable.sh` | HTTPS smoke for every inventory path |
 | `read-lab-published-versions.sh` | Canonical `lab/published-versions.txt` reader |
 | `pages-public-path-policy.sh` | Allow/deny rules for public deploy paths |
-| `check-lab-version-not-published.sh` | Fail-closed duplicate-version probe (HTTP 404 only) |
+| `check-github-release-not-published.sh` | Fail-closed duplicate GitHub Release tag probe |
+| `write-sha256sums.sh` | `SHA256SUMS` for release directories |
+| `smoke-test-bundle.sh` | amd64 `version --json` / manifest hash cross-check |
 | `read-manifest-version.sh` | Read `version` from manifest.json |
 | `verify-pages-site-preservation.sh` | Required public assets + complete lab bundles |
 | `write-pages-deploy-manifest.sh` | Enumerate all files for the next live fetch |
