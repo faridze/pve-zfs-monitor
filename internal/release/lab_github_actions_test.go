@@ -48,7 +48,16 @@ func TestLabReleaseWorkflowIsDispatchOnlyOnMain(t *testing.T) {
 	if !strings.Contains(body, "verify-pages-deploy-inventory.sh") {
 		t.Fatal("publish must verify deployment inventory before upload")
 	}
-	if strings.Contains(body, "${{ secrets.GITHUB_TOKEN }}") && strings.Contains(body, "gh-pages") {
+	if !strings.Contains(body, "check-github-release-not-published.sh") {
+		t.Fatal("must reject duplicate GitHub Release tags before publish")
+	}
+	if !strings.Contains(body, "softprops/action-gh-release@") {
+		t.Fatal("must publish signed assets to GitHub Releases (experimental pre-release)")
+	}
+	if !strings.Contains(body, "smoke-test-bundle.sh") {
+		t.Fatal("release workflow must smoke-test bundles before publish")
+	}
+	if strings.Contains(body, "git push") && strings.Contains(body, "gh-pages") && strings.Contains(body, "GITHUB_TOKEN") {
 		t.Fatal("must not push gh-pages with GITHUB_TOKEN")
 	}
 }
