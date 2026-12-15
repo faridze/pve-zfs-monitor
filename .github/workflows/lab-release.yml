@@ -210,12 +210,13 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
       - name: Publish experimental GitHub Release assets
-        uses: softprops/action-gh-release@de2c0eb89ae2a093436408672bd6bef8f90dbfe3 # v2.0.10
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
           tag_name: v${{ inputs.version }}
           name: Experimental lab ${{ inputs.version }} (not production-ready)
           prerelease: true
           fail_on_unmatched_files: true
+          overwrite_files: false
           target_commitish: ${{ inputs.git_sha }}
           body: |
             **Experimental / pre-release** lab channel build for hardware validation only.
